@@ -1,0 +1,30 @@
+import dotenv from "dotenv";
+import { z } from "zod";
+
+dotenv.config();
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+  PORT: z.coerce.number().default(8080),
+  MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
+  DB_NAME: z.string().default("payroll_db"),
+  JWT_ACCESS_SECRET: z.string().min(32, "JWT_ACCESS_SECRET must be at least 32 characters"),
+  JWT_REFRESH_SECRET: z.string().min(32, "JWT_REFRESH_SECRET must be at least 32 characters"),
+  JWT_ACCESS_EXPIRES_IN: z.string().default("15m"),
+  JWT_REFRESH_EXPIRES_IN: z.string().default("7d"),
+  CORS_ORIGINS: z.string().default("http://localhost:5173"),
+  LOG_LEVEL: z.enum(["error", "warn", "info", "debug"]).default("info"),
+  ADMIN_DEFAULT_PASSWORD: z.string().optional(),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+const parsed = envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  console.error("Invalid environment variables:", parsed.error.flatten().fieldErrors);
+  process.exit(1);
+}
+
+const env: Env = Object.freeze(parsed.data);
+export default env;
