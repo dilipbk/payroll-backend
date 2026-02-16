@@ -1,36 +1,53 @@
 {
-  "name": "backend",
-  "version": "1.0.0",
-  "main": "index.js",
+  "name": "payroll-backend",
+  "version": "2.0.0",
   "type": "module",
-  "directories": {
-    "test": "tests"
+  "engines": {
+    "node": ">=24.0.0"
   },
   "scripts": {
-    "start": "cross-env NODE_ENV=development nodemon ./src/server.js",
-    "start:prod": "cross-env NODE_ENV=production nodemon ./src/server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "nodemon",
+    "start": "node ./src/server.ts",
+    "seed": "node ./src/seeders/index.ts",
+    "typecheck": "tsc",
+    "lint": "eslint src/",
+    "lint:fix": "eslint src/ --fix",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "test": "node --experimental-vm-modules node_modules/.bin/jest"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
-    "csurf": "^1.11.0",
     "dotenv": "^16.4.5",
     "express": "^4.21.1",
     "express-rate-limit": "^7.4.1",
-    "express-validator": "^7.2.0",
     "helmet": "^8.0.0",
+    "ioredis": "^5.9.3",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.7.2",
     "morgan": "^1.10.0",
-    "nodemon": "^3.1.7",
-    "path-to-regexp": "^8.2.0"
+    "path-to-regexp": "^8.2.0",
+    "rate-limit-redis": "^4.3.1",
+    "winston": "^3.11.0",
+    "zod": "^3.22.0"
   },
   "devDependencies": {
-    "cross-env": "^7.0.3"
+    "@eslint/js": "^9.39.2",
+    "@types/bcryptjs": "2.4.6",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/morgan": "^1.9.10",
+    "@types/node": "^25.2.3",
+    "cross-env": "^7.0.3",
+    "eslint": "^9.0.0",
+    "eslint-config-prettier": "^9.1.0",
+    "globals": "^17.3.0",
+    "jest": "^29.7.0",
+    "nodemon": "^3.1.7",
+    "prettier": "^3.2.0",
+    "supertest": "^6.3.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.55.0"
   }
 }

@@ -9,18 +9,19 @@ yarn-debug.log*
 yarn-error.log*
 
 # Environment variables
-.env
-.env.local
-.env.prod
-.env.*.local
+.env*
+!.env.example
 
 # System files
 .DS_Store
 Thumbs.db
 
-# IDE settings (optional)
+# IDE settings
 .vscode/
 .idea/
 
-# Coverage directory used by testing tools
-covera
+# Coverage directory
+coverage/
+
+# Build output
+dist/
