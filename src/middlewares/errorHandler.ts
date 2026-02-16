@@ -8,12 +8,6 @@ interface MongooseDuplicateKeyError extends Error {
   keyPattern: Record<string, unknown>;
 }
 
-interface MongooseCastError extends Error {
-  name: "CastError";
-  path: string;
-  value: unknown;
-}
-
 interface ZodValidationError extends Error {
   name: "ZodValidationError";
   statusCode: number;
@@ -51,10 +45,9 @@ const errorHandler = (err: Error & Record<string, unknown>, _req: Request, res: 
 
   // Mongoose CastError (invalid ObjectId)
   if (err.name === "CastError") {
-    const castErr = err as unknown as MongooseCastError;
     res.status(400).json({
       success: false,
-      message: `Invalid ${castErr.path}: ${castErr.value}`,
+      message: "Invalid value provided",
     });
     return;
   }

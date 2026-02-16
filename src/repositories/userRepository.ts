@@ -19,8 +19,20 @@ class UserRepository extends BaseRepository<IUser> {
     return User.findById(id).select("+password") as Promise<UserDocument | null>;
   }
 
-  async findByRefreshToken(token: string): Promise<UserDocument | null> {
-    return User.findOne({ refreshToken: token }).select("+refreshToken") as Promise<UserDocument | null>;
+  async findByIdWithRefreshToken(id: string): Promise<UserDocument | null> {
+    return User.findById(id).select("+refreshToken") as Promise<UserDocument | null>;
+  }
+
+  async atomicRefreshTokenRotation(
+    userId: string,
+    oldHash: string,
+    newHash: string,
+  ): Promise<UserDocument | null> {
+    return User.findOneAndUpdate(
+      { _id: userId, refreshToken: oldHash },
+      { refreshToken: newHash },
+      { new: true },
+    ) as Promise<UserDocument | null>;
   }
 
   async updateRefreshToken(userId: string, token: string | null): Promise<UserDocument | null> {

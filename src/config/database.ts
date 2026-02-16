@@ -6,6 +6,8 @@ const connectDB = async (): Promise<void> => {
   try {
     await mongoose.connect(env.MONGODB_URI, {
       dbName: env.DB_NAME,
+      maxPoolSize: env.MONGODB_POOL_SIZE,
+      minPoolSize: 5,
     });
     logger.info(`MongoDB connected to ${env.DB_NAME}`);
   } catch (error) {

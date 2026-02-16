@@ -19,10 +19,11 @@ export const seedUsers = async (): Promise<void> => {
       contactNo: "0000000000",
       roles: adminRole ? [adminRole._id] : [],
       isActive: true,
+      emailVerifiedAt: new Date(),
     });
     logger.info(`Admin user created: ${admin.username}`);
   } else {
-    if (adminRole && !existingAdmin.roles.includes(adminRole._id)) {
+    if (adminRole && !existingAdmin.roles.some((r) => r.toString() === adminRole._id.toString())) {
       existingAdmin.roles = [adminRole._id];
       await existingAdmin.save();
     }

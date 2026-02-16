@@ -13,8 +13,11 @@ const router = Router();
 // Public routes
 router.use("/auth", authRoutes);
 
-// Protected routes -- require authentication + authorization + per-user rate limits
-router.use("/users", authenticate, authorize, userReadLimiter, userWriteLimiter, userRoutes);
+// Protected routes -- require authentication + per-user rate limits
+// /users has per-route authorize/selfOrAuthorize (see userRoutes.ts)
+router.use("/users", authenticate, userReadLimiter, userWriteLimiter, userRoutes);
+
+// Other protected routes require authentication + authorization + per-user rate limits
 router.use("/roles", authenticate, authorize, userReadLimiter, userWriteLimiter, roleRoutes);
 router.use("/permissions", authenticate, authorize, userReadLimiter, userWriteLimiter, permissionRoutes);
 router.use("/groups", authenticate, authorize, userReadLimiter, userWriteLimiter, groupRoutes);

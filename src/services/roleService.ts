@@ -2,6 +2,8 @@ import roleRepository from "../repositories/roleRepository.ts";
 import groupRepository from "../repositories/groupRepository.ts";
 import permissionRepository from "../repositories/permissionRepository.ts";
 import { NotFoundError, ConflictError, AppError } from "../errors/index.ts";
+import permissionCacheService from "./permissionCacheService.ts";
+import auditService from "./auditService.ts";
 
 interface PaginationQuery {
   page?: number;
@@ -25,26 +27,62 @@ const roleService = {
     return role;
   },
 
-  async createRole(data: Record<string, unknown>) {
+  async createRole(data: Record<string, unknown>, actorId?: string, ip?: string) {
     const existing = await roleRepository.findBySlug(data.slug as string);
     if (existing) throw new ConflictError("Role with this slug already exists");
-    return roleRepository.create(data);
-  },
 
-  async updateRole(id: string, data: Record<string, unknown>) {
-    const role = await roleRepository.updateById(id, data);
-    if (!role) throw new NotFoundError("Role");
+    const role = await roleRepository.create(data);
+
+    auditService.log({
+      actor: actorId,
+      action: "create",
+      resource: "role",
+      resourceId: role._id.toString(),
+      ip,
+    });
+
     return role;
   },
 
-  async deleteRole(id: string) {
+  async updateRole(id: string, data: Record<string, unknown>, actorId?: string, ip?: string) {
+    const role = await roleRepository.updateById(id, data);
+    if (!role) throw new NotFoundError("Role");
+
+    permissionCacheService.invalidateAll().catch(() => {});
+
+    auditService.log({
+      actor: actorId,
+      action: "update",
+      resource: "role",
+      resourceId: id,
+      changes: data,
+      ip,
+    });
+
+    return role;
+  },
+
+  async deleteRole(id: string, actorId?: string, ip?: string) {
     const role = await roleRepository.findById(id);
     if (!role) throw new NotFoundError("Role");
     if (role.isSystem) throw new AppError("Cannot delete a system role", 403);
-    return roleRepository.deleteById(id);
+
+    await roleRepository.softDeleteById(id);
+
+    permissionCacheService.invalidateAll().catch(() => {});
+
+    auditService.log({
+      actor: actorId,
+      action: "delete",
+      resource: "role",
+      resourceId: id,
+      ip,
+    });
+
+    return role;
   },
 
-  async assignGroups(roleId: string, groupIds: string[]) {
+  async assignGroups(roleId: string, groupIds: string[], actorId?: string, ip?: string) {
     const role = await roleRepository.findById(roleId);
     if (!role) throw new NotFoundError("Role");
 
@@ -53,10 +91,23 @@ const roleService = {
       if (!group) throw new NotFoundError(`Group ${gid}`);
     }
 
-    return roleRepository.assignGroups(roleId, groupIds);
+    const updated = await roleRepository.assignGroups(roleId, groupIds);
+
+    permissionCacheService.invalidateAll().catch(() => {});
+
+    auditService.log({
+      actor: actorId,
+      action: "assign-groups",
+      resource: "role",
+      resourceId: roleId,
+      changes: { groupIds },
+      ip,
+    });
+
+    return updated;
   },
 
-  async assignPermissions(roleId: string, permissionIds: string[]) {
+  async assignPermissions(roleId: string, permissionIds: string[], actorId?: string, ip?: string) {
     const role = await roleRepository.findById(roleId);
     if (!role) throw new NotFoundError("Role");
 
@@ -65,7 +116,20 @@ const roleService = {
       if (!perm) throw new NotFoundError(`Permission ${pid}`);
     }
 
-    return roleRepository.assignPermissions(roleId, permissionIds);
+    const updated = await roleRepository.assignPermissions(roleId, permissionIds);
+
+    permissionCacheService.invalidateAll().catch(() => {});
+
+    auditService.log({
+      actor: actorId,
+      action: "assign-permissions",
+      resource: "role",
+      resourceId: roleId,
+      changes: { permissionIds },
+      ip,
+    });
+
+    return updated;
   },
 };
 

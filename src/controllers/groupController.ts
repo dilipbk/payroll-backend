@@ -20,22 +20,26 @@ const groupController = {
   }),
 
   createGroup: asyncHandler(async (req: Request, res: Response) => {
-    const group = await groupService.createGroup(req.body);
+    const actorId = req.user!._id.toString();
+    const group = await groupService.createGroup(req.body, actorId, req.ip);
     sendCreated(res, { data: group, message: "Group created successfully" });
   }),
 
   updateGroup: asyncHandler(async (req: Request, res: Response) => {
-    const group = await groupService.updateGroup(req.params.id as string, req.body);
+    const actorId = req.user!._id.toString();
+    const group = await groupService.updateGroup(req.params.id as string, req.body, actorId, req.ip);
     sendSuccess(res, { data: group, message: "Group updated successfully" });
   }),
 
   deleteGroup: asyncHandler(async (req: Request, res: Response) => {
-    await groupService.deleteGroup(req.params.id as string);
+    const actorId = req.user!._id.toString();
+    await groupService.deleteGroup(req.params.id as string, actorId, req.ip);
     sendSuccess(res, { message: "Group deleted successfully" });
   }),
 
   assignPermissions: asyncHandler(async (req: Request, res: Response) => {
-    const group = await groupService.assignPermissions(req.params.id as string, req.body.permissionIds);
+    const actorId = req.user!._id.toString();
+    const group = await groupService.assignPermissions(req.params.id as string, req.body.permissionIds, actorId, req.ip);
     sendSuccess(res, { data: group, message: "Permissions assigned successfully" });
   }),
 };

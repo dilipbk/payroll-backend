@@ -7,7 +7,11 @@ export const createUserSchema = {
     lastName: z.string().min(1).max(50),
     username: z.string().min(3).max(30).regex(/^[a-zA-Z0-9_]+$/),
     email: z.string().email(),
-    password: z.string().min(8),
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters")
+      .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
+      .regex(/[0-9]/, "Password must contain at least one number"),
     contactNo: z.string().optional(),
     roles: z.array(objectId).optional(),
     isActive: z.boolean().optional(),

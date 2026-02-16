@@ -1,5 +1,7 @@
 import { Router } from "express";
 import userController from "../controllers/userController.ts";
+import authorize from "../middlewares/authorize.ts";
+import selfOrAuthorize from "../middlewares/selfOrAuthorize.ts";
 import { validate } from "../validation/common.ts";
 import {
   createUserSchema,
@@ -12,12 +14,17 @@ import { userExpensiveLimiter } from "../config/rateLimiter.ts";
 
 const router = Router();
 
-router.get("/", validate(listUsersSchema), userController.getUsers);
-router.get("/:id", validate(getUserSchema), userController.getUser);
-router.post("/", validate(createUserSchema), userController.createUser);
-router.patch("/:id", validate(updateUserSchema), userController.updateUser);
-router.delete("/:id", validate(getUserSchema), userController.deleteUser);
-router.patch("/:id/assign-roles", userExpensiveLimiter, validate(assignRolesSchema), userController.assignRoles);
-router.get("/:id/permissions", validate(getUserSchema), userController.getPermissions);
+// Admin-only (no :id, require permission)
+router.get("/", authorize, validate(listUsersSchema), userController.getUsers);
+router.post("/", authorize, validate(createUserSchema), userController.createUser);
+
+// Self-or-authorized (user can access own resource, OR admin with permission)
+router.get("/:id", validate(getUserSchema), selfOrAuthorize, userController.getUser);
+router.patch("/:id", validate(updateUserSchema), selfOrAuthorize, userController.updateUser);
+router.delete("/:id", validate(getUserSchema), selfOrAuthorize, userController.deleteUser);
+router.get("/:id/permissions", validate(getUserSchema), selfOrAuthorize, userController.getPermissions);
+
+// Admin-only (never self-service)
+router.patch("/:id/assign-roles", authorize, userExpensiveLimiter, validate(assignRolesSchema), userController.assignRoles);
 
 export default router;

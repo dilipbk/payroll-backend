@@ -15,27 +15,32 @@ const roleController = {
   }),
 
   createRole: asyncHandler(async (req: Request, res: Response) => {
-    const role = await roleService.createRole(req.body);
+    const actorId = req.user!._id.toString();
+    const role = await roleService.createRole(req.body, actorId, req.ip);
     sendCreated(res, { data: role, message: "Role created successfully" });
   }),
 
   updateRole: asyncHandler(async (req: Request, res: Response) => {
-    const role = await roleService.updateRole(req.params.id as string, req.body);
+    const actorId = req.user!._id.toString();
+    const role = await roleService.updateRole(req.params.id as string, req.body, actorId, req.ip);
     sendSuccess(res, { data: role, message: "Role updated successfully" });
   }),
 
   deleteRole: asyncHandler(async (req: Request, res: Response) => {
-    await roleService.deleteRole(req.params.id as string);
+    const actorId = req.user!._id.toString();
+    await roleService.deleteRole(req.params.id as string, actorId, req.ip);
     sendSuccess(res, { message: "Role deleted successfully" });
   }),
 
   assignGroups: asyncHandler(async (req: Request, res: Response) => {
-    const role = await roleService.assignGroups(req.params.id as string, req.body.groupIds);
+    const actorId = req.user!._id.toString();
+    const role = await roleService.assignGroups(req.params.id as string, req.body.groupIds, actorId, req.ip);
     sendSuccess(res, { data: role, message: "Groups assigned successfully" });
   }),
 
   assignPermissions: asyncHandler(async (req: Request, res: Response) => {
-    const role = await roleService.assignPermissions(req.params.id as string, req.body.permissionIds);
+    const actorId = req.user!._id.toString();
+    const role = await roleService.assignPermissions(req.params.id as string, req.body.permissionIds, actorId, req.ip);
     sendSuccess(res, { data: role, message: "Permissions assigned successfully" });
   }),
 };

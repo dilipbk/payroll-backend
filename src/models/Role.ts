@@ -7,6 +7,7 @@ export interface IRole {
   groups: Types.ObjectId[];
   permissions: Types.ObjectId[];
   isSystem: boolean;
+  deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -21,6 +22,7 @@ const roleSchema = new mongoose.Schema<IRole>(
     groups: [{ type: mongoose.Schema.Types.ObjectId, ref: "Group" }],
     permissions: [{ type: mongoose.Schema.Types.ObjectId, ref: "Permission" }],
     isSystem: { type: Boolean, default: false },
+    deletedAt: { type: Date, default: null },
   },
   {
     timestamps: true,
@@ -29,11 +31,22 @@ const roleSchema = new mongoose.Schema<IRole>(
         ret.id = ret._id;
         delete ret._id;
         delete ret.__v;
+        delete ret.deletedAt;
         return ret;
       },
     },
   },
 );
+
+roleSchema.index({ deletedAt: 1 });
+
+// Query middleware: exclude soft-deleted by default
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mongoose regex pre hooks don't expose getOptions() in types
+roleSchema.pre(/^find/, function (this: any, next) {
+  if (this.getOptions().includeSoftDeleted) return next();
+  this.where({ deletedAt: null });
+  next();
+});
 
 const Role = mongoose.model<IRole>("Role", roleSchema);
 export default Role;

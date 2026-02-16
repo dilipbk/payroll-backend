@@ -15,6 +15,8 @@ export interface IUser {
   lastLoginIp: string | null;
   lastLoginDate: Date | null;
   refreshToken: string | null;
+  failedLoginAttempts: number;
+  lockedUntil: Date | null;
   deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -64,6 +66,8 @@ const userSchema = new mongoose.Schema<IUser, UserModel, IUserMethods, object, I
     lastLoginIp: { type: String, default: null },
     lastLoginDate: { type: Date, default: null },
     refreshToken: { type: String, select: false, default: null },
+    failedLoginAttempts: { type: Number, default: 0 },
+    lockedUntil: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
   },
   {
@@ -76,6 +80,8 @@ const userSchema = new mongoose.Schema<IUser, UserModel, IUserMethods, object, I
         delete ret.__v;
         delete ret.password;
         delete ret.refreshToken;
+        delete ret.failedLoginAttempts;
+        delete ret.lockedUntil;
         return ret;
       },
     },
@@ -91,6 +97,7 @@ userSchema.virtual("fullName").get(function () {
 userSchema.index({ deletedAt: 1 });
 userSchema.index({ email: 1 });
 userSchema.index({ username: 1 });
+userSchema.index({ roles: 1 });
 
 // Pre-save: hash password if modified
 userSchema.pre("save", async function (next) {

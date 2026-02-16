@@ -29,6 +29,10 @@ const envSchema = z.object({
   RATE_LIMIT_USER_WRITE_MAX: z.coerce.number().default(20),
   RATE_LIMIT_USER_EXPENSIVE_WINDOW_MS: z.coerce.number().default(60 * 1000),
   RATE_LIMIT_USER_EXPENSIVE_MAX: z.coerce.number().default(5),
+  PERMISSION_CACHE_TTL: z.coerce.number().min(0).default(60),
+  ACCOUNT_LOCKOUT_MAX_ATTEMPTS: z.coerce.number().min(1).default(5),
+  ACCOUNT_LOCKOUT_DURATION_MINUTES: z.coerce.number().min(1).default(15),
+  MONGODB_POOL_SIZE: z.coerce.number().min(5).default(50),
 });
 
 export type Env = z.infer<typeof envSchema>;

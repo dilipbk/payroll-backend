@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import authService from "../services/authService.ts";
 import userRepository from "../repositories/userRepository.ts";
+import tokenBlacklistService from "../services/tokenBlacklistService.ts";
 import { UnauthorizedError } from "../errors/index.ts";
 import type { UserDocument } from "../models/User.ts";
 
@@ -13,6 +14,10 @@ const authenticate = async (req: Request, _res: Response, next: NextFunction): P
 
     const token = authHeader.split(" ")[1];
     const decoded = authService.verifyAccessToken(token);
+
+    if (decoded.jti && await tokenBlacklistService.isBlacklisted(decoded.jti)) {
+      throw new UnauthorizedError("Token has been revoked");
+    }
 
     const user = await userRepository.findById(decoded.userId) as UserDocument | null;
     if (!user || !user.isActive) {
