@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { AppError, ValidationError } from "../errors/index.ts";
+import { AppError, ValidationError, TooManyRequestsError } from "../errors/index.ts";
 import logger from "../lib/logger.ts";
 import env from "../config/env.ts";
 
@@ -98,6 +98,15 @@ const errorHandler = (err: Error & Record<string, unknown>, _req: Request, res: 
       message: err.message,
       errors: err.errors,
     });
+    return;
+  }
+
+  // Rate limit error (must be checked before generic AppError)
+  if (err instanceof TooManyRequestsError) {
+    if (err.retryAfter) {
+      res.set("Retry-After", String(err.retryAfter));
+    }
+    res.status(err.statusCode).json({ success: false, message: err.message });
     return;
   }
 

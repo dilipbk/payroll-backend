@@ -43,3 +43,12 @@ export class ConflictError extends AppError {
     super(message, 409);
   }
 }
+
+export class TooManyRequestsError extends AppError {
+  readonly retryAfter?: number;
+
+  constructor(message = "Too many requests, please try again later", retryAfter?: number) {
+    super(message, 429);
+    this.retryAfter = retryAfter;
+  }
+}

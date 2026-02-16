@@ -9,6 +9,7 @@ import {
   assignGroupsSchema,
   assignPermissionsToRoleSchema,
 } from "../validation/roleValidation.ts";
+import { userExpensiveLimiter } from "../config/rateLimiter.ts";
 
 const router = Router();
 
@@ -17,9 +18,10 @@ router.get("/:id", validate(getRoleSchema), roleController.getRole);
 router.post("/", validate(createRoleSchema), roleController.createRole);
 router.patch("/:id", validate(updateRoleSchema), roleController.updateRole);
 router.delete("/:id", validate(getRoleSchema), roleController.deleteRole);
-router.patch("/:id/assign-groups", validate(assignGroupsSchema), roleController.assignGroups);
+router.patch("/:id/assign-groups", userExpensiveLimiter, validate(assignGroupsSchema), roleController.assignGroups);
 router.patch(
   "/:id/assign-permissions",
+  userExpensiveLimiter,
   validate(assignPermissionsToRoleSchema),
   roleController.assignPermissions,
 );

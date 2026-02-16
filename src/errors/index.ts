@@ -5,4 +5,5 @@ export {
   UnauthorizedError,
   ForbiddenError,
   ConflictError,
+  TooManyRequestsError,
 } from "./AppError.ts";

@@ -15,6 +15,20 @@ const envSchema = z.object({
   CORS_ORIGINS: z.string().default("http://localhost:5173"),
   LOG_LEVEL: z.enum(["error", "warn", "info", "debug"]).default("info"),
   ADMIN_DEFAULT_PASSWORD: z.string().optional(),
+  TRUST_PROXY: z.coerce.number().min(0).default(0),
+  REDIS_URL: z.string().url().optional(),
+  RATE_LIMIT_GLOBAL_WINDOW_MS: z.coerce.number().default(15 * 60 * 1000),
+  RATE_LIMIT_GLOBAL_MAX: z.coerce.number().default(100),
+  RATE_LIMIT_AUTH_WINDOW_MS: z.coerce.number().default(15 * 60 * 1000),
+  RATE_LIMIT_AUTH_MAX: z.coerce.number().default(10),
+  RATE_LIMIT_REFRESH_WINDOW_MS: z.coerce.number().default(15 * 60 * 1000),
+  RATE_LIMIT_REFRESH_MAX: z.coerce.number().default(30),
+  RATE_LIMIT_USER_READ_WINDOW_MS: z.coerce.number().default(60 * 1000),
+  RATE_LIMIT_USER_READ_MAX: z.coerce.number().default(60),
+  RATE_LIMIT_USER_WRITE_WINDOW_MS: z.coerce.number().default(60 * 1000),
+  RATE_LIMIT_USER_WRITE_MAX: z.coerce.number().default(20),
+  RATE_LIMIT_USER_EXPENSIVE_WINDOW_MS: z.coerce.number().default(60 * 1000),
+  RATE_LIMIT_USER_EXPENSIVE_MAX: z.coerce.number().default(5),
 });
 
 export type Env = z.infer<typeof envSchema>;

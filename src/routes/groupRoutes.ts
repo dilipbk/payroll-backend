@@ -8,6 +8,7 @@ import {
   listGroupsSchema,
   assignPermissionsToGroupSchema,
 } from "../validation/groupValidation.ts";
+import { userExpensiveLimiter } from "../config/rateLimiter.ts";
 
 const router = Router();
 
@@ -19,6 +20,7 @@ router.patch("/:id", validate(updateGroupSchema), groupController.updateGroup);
 router.delete("/:id", validate(getGroupSchema), groupController.deleteGroup);
 router.post(
   "/:id/assign-permissions",
+  userExpensiveLimiter,
   validate(assignPermissionsToGroupSchema),
   groupController.assignPermissions,
 );
