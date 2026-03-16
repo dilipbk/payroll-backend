@@ -1,18 +1,13 @@
 import userRepository from "../repositories/userRepository.ts";
 import roleRepository from "../repositories/roleRepository.ts";
 import { NotFoundError, ConflictError } from "../errors/index.ts";
-import permissionCacheService from "./permissionCacheService.ts";
+import policyCacheService from "./policyCacheService.ts";
 import auditService from "./auditService.ts";
-import type { IPermission, PermissionDocument } from "../models/Permission.ts";
+import Policy from "../models/Policy.ts";
 
 interface PaginationQuery {
   page?: number;
   limit?: number;
-}
-
-interface PopulatedRole {
-  permissions: PermissionDocument[];
-  groups: Array<{ permissions: PermissionDocument[] }>;
 }
 
 const userService = {
@@ -73,7 +68,7 @@ const userService = {
     const user = await userRepository.softDeleteById(id);
     if (!user) throw new NotFoundError("User");
 
-    permissionCacheService.invalidate(id).catch(() => {});
+    policyCacheService.incrementVersion().catch(() => {});
 
     auditService.log({
       actor: actorId,
@@ -97,7 +92,7 @@ const userService = {
 
     const updated = await userRepository.assignRoles(userId, roleIds);
 
-    permissionCacheService.invalidate(userId).catch(() => {});
+    policyCacheService.incrementVersion().catch(() => {});
 
     auditService.log({
       actor: actorId,
@@ -111,34 +106,19 @@ const userService = {
     return updated;
   },
 
-  async getUserPermissions(userId: string): Promise<IPermission[]> {
-    const user = await userRepository.findById(userId, {
-      populate: [
-        {
-          path: "roles",
-          populate: [
-            { path: "groups", populate: { path: "permissions" } },
-            { path: "permissions" },
-          ],
-        },
-      ],
-    });
+  async getUserPolicies(userId: string) {
+    const user = await userRepository.findById(userId);
     if (!user) throw new NotFoundError("User");
 
-    const permissionMap = new Map<string, PermissionDocument>();
-    const roles = user.roles as unknown as PopulatedRole[];
-    for (const role of roles) {
-      for (const perm of role.permissions) {
-        permissionMap.set(perm._id.toString(), perm);
-      }
-      for (const group of role.groups) {
-        for (const perm of group.permissions) {
-          permissionMap.set(perm._id.toString(), perm);
-        }
-      }
-    }
+    const roleIds = user.roles.map((r) => r.toString());
+    const policies = await Policy.find({
+      $or: [
+        { roles: { $in: roleIds } },
+        { isGlobal: true },
+      ],
+    }).sort({ priority: -1 });
 
-    return [...permissionMap.values()];
+    return policies;
   },
 };
 

@@ -6,8 +6,7 @@ import {
   updateRoleSchema,
   getRoleSchema,
   listRolesSchema,
-  assignGroupsSchema,
-  assignPermissionsToRoleSchema,
+  assignPoliciesSchema,
 } from "../validation/roleValidation.ts";
 import { userExpensiveLimiter } from "../config/rateLimiter.ts";
 
@@ -18,12 +17,6 @@ router.get("/:id", validate(getRoleSchema), roleController.getRole);
 router.post("/", validate(createRoleSchema), roleController.createRole);
 router.patch("/:id", validate(updateRoleSchema), roleController.updateRole);
 router.delete("/:id", validate(getRoleSchema), roleController.deleteRole);
-router.patch("/:id/assign-groups", userExpensiveLimiter, validate(assignGroupsSchema), roleController.assignGroups);
-router.patch(
-  "/:id/assign-permissions",
-  userExpensiveLimiter,
-  validate(assignPermissionsToRoleSchema),
-  roleController.assignPermissions,
-);
+router.patch("/:id/assign-policies", userExpensiveLimiter, validate(assignPoliciesSchema), roleController.assignPolicies);
 
 export default router;

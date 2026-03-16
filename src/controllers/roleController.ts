@@ -32,16 +32,10 @@ const roleController = {
     sendSuccess(res, { message: "Role deleted successfully" });
   }),
 
-  assignGroups: asyncHandler(async (req: Request, res: Response) => {
+  assignPolicies: asyncHandler(async (req: Request, res: Response) => {
     const actorId = req.user!._id.toString();
-    const role = await roleService.assignGroups(req.params.id as string, req.body.groupIds, actorId, req.ip);
-    sendSuccess(res, { data: role, message: "Groups assigned successfully" });
-  }),
-
-  assignPermissions: asyncHandler(async (req: Request, res: Response) => {
-    const actorId = req.user!._id.toString();
-    const role = await roleService.assignPermissions(req.params.id as string, req.body.permissionIds, actorId, req.ip);
-    sendSuccess(res, { data: role, message: "Permissions assigned successfully" });
+    const result = await roleService.assignPolicies(req.params.id as string, req.body.policyIds, actorId, req.ip);
+    sendSuccess(res, { data: result, message: "Policies assigned successfully" });
   }),
 };
 

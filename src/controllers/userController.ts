@@ -38,9 +38,9 @@ const userController = {
     sendSuccess(res, { data: user, message: "Roles assigned successfully" });
   }),
 
-  getPermissions: asyncHandler(async (req: Request, res: Response) => {
-    const permissions = await userService.getUserPermissions(req.params.id as string);
-    sendSuccess(res, { data: permissions });
+  getUserPolicies: asyncHandler(async (req: Request, res: Response) => {
+    const policies = await userService.getUserPolicies(req.params.id as string);
+    sendSuccess(res, { data: policies });
   }),
 };
 

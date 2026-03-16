@@ -5,6 +5,8 @@ declare global {
   namespace Express {
     interface Request {
       user?: HydratedDocument<IUser, IUserMethods & IUserVirtuals>;
+      allowedFields?: string[] | null;
+      matchedAction?: string;
     }
   }
 }

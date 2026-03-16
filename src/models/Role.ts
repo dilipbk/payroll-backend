@@ -4,8 +4,6 @@ export interface IRole {
   name: string;
   slug: string;
   description: string | null;
-  groups: Types.ObjectId[];
-  permissions: Types.ObjectId[];
   isSystem: boolean;
   deletedAt: Date | null;
   createdAt: Date;
@@ -19,8 +17,6 @@ const roleSchema = new mongoose.Schema<IRole>(
     name: { type: String, required: true, unique: true, trim: true },
     slug: { type: String, required: true, unique: true, trim: true, lowercase: true },
     description: { type: String, default: null },
-    groups: [{ type: mongoose.Schema.Types.ObjectId, ref: "Group" }],
-    permissions: [{ type: mongoose.Schema.Types.ObjectId, ref: "Permission" }],
     isSystem: { type: Boolean, default: false },
     deletedAt: { type: Date, default: null },
   },

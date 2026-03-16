@@ -1,69 +1,73 @@
 import type { Request, Response, NextFunction } from "express";
-import { match } from "path-to-regexp";
+import { resolveAction } from "../config/actionMap.ts";
+import policyCacheService from "../services/policyCacheService.ts";
+import Policy from "../models/Policy.ts";
+import { evaluate } from "../lib/policyEngine.ts";
 import { ForbiddenError } from "../errors/index.ts";
-import permissionCacheService from "../services/permissionCacheService.ts";
-import type { IPermission } from "../models/Permission.ts";
-
-interface PopulatedRole {
-  permissions: IPermission[];
-  groups: Array<{ permissions: IPermission[] }>;
-}
+import type { PolicyContext, PolicyCondition, PolicyEffect, CachedPolicy } from "../types/index.ts";
 
 const authorize = async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
-  try {
-    const user = req.user!;
-    const userId = user._id.toString();
-    const currentPath = req.originalUrl.split("?")[0];
-    const currentMethod = req.method.toUpperCase();
+  const resolved = resolveAction(req.method, req.originalUrl);
+  if (!resolved) throw new ForbiddenError("Unknown action");
 
-    // Try cache first
-    let permissionKeys = await permissionCacheService.get(userId);
+  const { action, params } = resolved;
 
-    if (!permissionKeys) {
-      // Cache miss — populate from DB
-      const populatedUser = await user.populate({
-        path: "roles",
-        populate: [
-          { path: "groups", populate: { path: "permissions" } },
-          { path: "permissions" },
-        ],
-      });
+  const user = req.user!;
+  const context: PolicyContext = {
+    subject: {
+      id: user._id.toString(),
+      roles: user.roles.map((r) => r.toString()),
+      isActive: user.isActive,
+    },
+    env: {
+      ip: req.ip,
+      method: req.method,
+      timestamp: new Date().toISOString(),
+      params,
+    },
+  };
 
-      const allPermissions = new Set<string>();
-      const roles = populatedUser.roles as unknown as PopulatedRole[];
-      for (const role of roles) {
-        for (const perm of role.permissions) {
-          allPermissions.add(`${perm.method}:${perm.route}`);
-        }
-        for (const group of role.groups) {
-          for (const perm of group.permissions) {
-            allPermissions.add(`${perm.method}:${perm.route}`);
-          }
-        }
-      }
+  const roleIds = user.roles.map((r) => r.toString());
+  if (roleIds.length === 0) throw new ForbiddenError("No roles assigned");
 
-      permissionKeys = [...allPermissions];
+  // Get policies (cache-first)
+  const { policies: cached, version } = await policyCacheService.getPolicies(roleIds);
+  let policies: CachedPolicy[];
 
-      // Cache for next request (fire-and-forget)
-      permissionCacheService.set(userId, permissionKeys).catch(() => {});
-    }
+  if (cached) {
+    policies = cached;
+  } else {
+    // Cache miss — query DB: role-specific + global policies
+    const dbPolicies = await Policy.find({
+      $or: [
+        { roles: { $in: roleIds } },
+        { isGlobal: true },
+      ],
+    }).sort({ priority: -1 }).lean();
 
-    const hasPermission = permissionKeys.some((permKey) => {
-      const [method, route] = permKey.split(":");
-      if (method !== currentMethod) return false;
+    policies = dbPolicies.map((p) => ({
+      effect: p.effect as PolicyEffect,
+      actions: p.actions,
+      conditions: p.conditions as PolicyCondition[],
+      fields: p.fields,
+      priority: p.priority,
+    }));
 
-      const routeMatcher = match(route, { decode: decodeURIComponent });
-      return routeMatcher(currentPath);
-    });
-
-    if (!hasPermission) {
-      throw new ForbiddenError("You do not have permission to access this resource");
-    }
-
-    next();
-  } catch (error) {
-    next(error);
+    // Cache for next request (fire-and-forget)
+    policyCacheService.setPolicies(roleIds, policies, version).catch(() => {});
   }
+
+  const result = evaluate(policies, action, context);
+
+  if (!result.allowed) {
+    throw new ForbiddenError("You do not have permission to perform this action");
+  }
+
+  // Attach allowed fields and matched action for downstream use
+  req.allowedFields = result.fields;
+  req.matchedAction = action;
+
+  next();
 };
 
 export default authorize;

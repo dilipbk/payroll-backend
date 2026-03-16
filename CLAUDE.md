@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **Dev server:** `pnpm dev` (runs with nodemon + Node v24 native TS, auto-restart on file changes)
 - **Production:** `pnpm start` (`node ./src/server.ts` — Node v24 strips types natively)
-- **Seed database:** `pnpm seed` (permissions -> groups -> roles -> users)
+- **Seed database:** `pnpm seed` (roles -> policies -> users)
 - **Type check:** `pnpm typecheck` (`tsc --noEmit` — type checking only, no build step)
 - **Lint:** `pnpm lint` / `pnpm lint:fix`
 - **Format:** `pnpm format`
@@ -37,25 +37,39 @@ Routes -> Controllers -> Services -> Repositories -> Models (Mongoose)
 - **Repositories** (`src/repositories/`): Data access layer, all extend `BaseRepository<T>` with typed CRUD + pagination
 - **Models** (`src/models/`): Mongoose schemas with `timestamps: true`, `toJSON` transforms `_id` to `id`. Each exports `I{Entity}` interface + `{Entity}Document` type
 - **Validation** (`src/validation/`): Zod schemas with `as const`, applied via `validate()` middleware factory. Exports inferred types via `z.infer<>`
-- **Types** (`src/types/`): Shared types (`PaginationMeta`, `PaginatedResult<T>`, `ValidationSchema`, `HttpMethod`, `PermissionDefinition`) + Express `req.user` declaration merging
+- **Types** (`src/types/`): Shared types (`PaginationMeta`, `PaginatedResult<T>`, `ValidationSchema`, ABAC types) + Express `req.user` declaration merging
 
 ### Request Pipeline (`src/app.ts`)
 1. `helmet()` -> `cors(corsOptions)` -> `apiLimiter` -> `express.json()` -> `morgan` (via Winston)
 2. **Public routes:** `/api/v1/auth` (login, register, refresh-token) — `authLimiter` applied
-3. **Protected routes:** `/api/v1/{users,roles,permissions,groups}` — `authenticate` -> `authorize` middleware
+3. **Protected routes:** `/api/v1/{users,roles,policies}` — `authenticate` -> `authorize` middleware
 
-### Auth System (Dual JWT)
+### Auth System (Dual JWT + ABAC)
 - **authenticate** (`src/middlewares/authenticate.ts`): Verifies access token, attaches typed `req.user` (`UserDocument`)
-- **authorize** (`src/middlewares/authorize.ts`): Populates User -> Roles -> Groups -> Permissions, matches against current route+method using `path-to-regexp`
+- **authorize** (`src/middlewares/authorize.ts`): Resolves action from route via `actionMap`, loads policies (cache-first), evaluates via `policyEngine`. Attaches `req.allowedFields` and `req.matchedAction`
 - **authService** (`src/services/authService.ts`): Generates access/refresh tokens, handles login/register/refresh/logout
 - Access token: short-lived (default 15m), signed with `JWT_ACCESS_SECRET`
 - Refresh token: longer-lived (default 7d), stored in DB, rotated on every refresh
 
-### RBAC Data Model
-- **Permission** (`IPermission`): `slug`, `name`, `route`, `method: HttpMethod` — compound unique index `{route, method}`
-- **Group** (`IGroup`): Named set of Permission refs (e.g., "Full Access")
-- **Role** (`IRole`): Has `groups[]` (Group refs) + `permissions[]` (direct Permission refs for overrides), `isSystem` flag
-- **User** (`IUser` + `IUserMethods` + `IUserVirtuals`): Has `roles[]` (Role refs), `password` with `select: false`, soft delete via `deletedAt`
+### ABAC (Attribute-Based Access Control)
+- **Action Registry** (`src/config/actions.ts`): Flat string constants in `resource:action` format. No DB, no routes. Adding a new action = add one line
+- **Action Map** (`src/config/actionMap.ts`): Static `"METHOD /path"` -> action key mapping, compiled once at module load via `path-to-regexp`
+- **Policy Model** (`src/models/Policy.ts`): `effect` (allow/deny), `actions` (string[] with wildcard support), `conditions` (attribute-operator-value), `fields` (field-level access), `roles` (ObjectId refs), `priority`, `isGlobal`, `isSystem`
+- **Policy Engine** (`src/lib/policyEngine.ts`): Pure functions, zero I/O. Deny-overrides algorithm: deny policies short-circuit, allow policies merge fields
+- **Policy Cache** (`src/services/policyCacheService.ts`): Versioned Redis cache — `INCR abac:version` instead of SCAN-based invalidation. O(1) invalidation
+- **Field Filter** (`src/lib/fieldFilter.ts`): Utility for filtering response data based on `req.allowedFields`
+- **Role** (`IRole`): `name`, `slug`, `description`, `isSystem` flag. Policies reference roles (inverted relationship)
+- **User** (`IUser`): Has `roles[]` (Role refs). Self-access handled by global policy conditions, not special middleware
+
+### Wildcard Support in Actions
+- `"*"` matches everything
+- `"users:*"` matches all user actions
+- `"*:read"` matches all read actions across resources
+
+### Policy Conditions
+- Operators: `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$exists`, `$regex`
+- Dynamic value resolution: `"$subject.id"` resolves to the requesting user's ID at evaluation time
+- Context attributes: `subject.*` (user), `resource.*` (target entity), `env.*` (request metadata including `env.params.id`)
 
 ### Error Handling
 - Custom error classes in `src/errors/`: `AppError`, `ValidationError`, `NotFoundError`, `UnauthorizedError`, `ForbiddenError`, `ConflictError`
@@ -65,10 +79,9 @@ Routes -> Controllers -> Services -> Repositories -> Models (Mongoose)
 
 ### Seeders (`src/seeders/`)
 Run via `pnpm seed`. All are idempotent (upsert logic). Order:
-1. `permissionSeeder` — bulk upserts from `src/config/permissions.ts`
-2. `groupSeeder` — creates "Full Access" group with all permissions
-3. `roleSeeder` — creates Admin role (isSystem) with Full Access group
-4. `userSeeder` — creates admin user with password from `ADMIN_DEFAULT_PASSWORD` env var
+1. `roleSeeder` — creates Admin role (isSystem)
+2. `policySeeder` — creates system policies: superadmin-full-access, self-profile-read, self-profile-update, deny-inactive-users
+3. `userSeeder` — creates admin user with password from `ADMIN_DEFAULT_PASSWORD` env var
 
 ### Adding a New Entity (Checklist)
 1. Model in `src/models/` — define `I{Entity}` interface + `{Entity}Document` type, schema with `timestamps: true`, `toJSON` transform
@@ -78,4 +91,5 @@ Run via `pnpm seed`. All are idempotent (upsert logic). Order:
 5. Validation in `src/validation/` — Zod schemas with `as const`, export inferred types via `z.infer<>`
 6. Routes in `src/routes/` — apply `validate` middleware per route
 7. Mount in `src/routes/index.ts` — with `authenticate` + `authorize` for protected routes
-8. Add permissions to `src/config/permissions.ts` and re-seed
+8. Add actions to `src/config/actions.ts` and route mappings to `src/config/actionMap.ts`
+9. Create policies via API or seeder to grant access to the new actions

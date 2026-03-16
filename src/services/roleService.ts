@@ -1,9 +1,9 @@
 import roleRepository from "../repositories/roleRepository.ts";
-import groupRepository from "../repositories/groupRepository.ts";
-import permissionRepository from "../repositories/permissionRepository.ts";
+import policyRepository from "../repositories/policyRepository.ts";
 import { NotFoundError, ConflictError, AppError } from "../errors/index.ts";
-import permissionCacheService from "./permissionCacheService.ts";
+import policyCacheService from "./policyCacheService.ts";
 import auditService from "./auditService.ts";
+import Policy from "../models/Policy.ts";
 
 interface PaginationQuery {
   page?: number;
@@ -16,7 +16,7 @@ const roleService = {
   },
 
   async getRoleById(id: string) {
-    const role = await roleRepository.findByIdWithGroupsAndPermissions(id);
+    const role = await roleRepository.findById(id);
     if (!role) throw new NotFoundError("Role");
     return role;
   },
@@ -48,7 +48,7 @@ const roleService = {
     const role = await roleRepository.updateById(id, data);
     if (!role) throw new NotFoundError("Role");
 
-    permissionCacheService.invalidateAll().catch(() => {});
+    policyCacheService.incrementVersion().catch(() => {});
 
     auditService.log({
       actor: actorId,
@@ -69,7 +69,7 @@ const roleService = {
 
     await roleRepository.softDeleteById(id);
 
-    permissionCacheService.invalidateAll().catch(() => {});
+    policyCacheService.incrementVersion().catch(() => {});
 
     auditService.log({
       actor: actorId,
@@ -82,54 +82,35 @@ const roleService = {
     return role;
   },
 
-  async assignGroups(roleId: string, groupIds: string[], actorId?: string, ip?: string) {
+  async assignPolicies(roleId: string, policyIds: string[], actorId?: string, ip?: string) {
     const role = await roleRepository.findById(roleId);
     if (!role) throw new NotFoundError("Role");
 
-    for (const gid of groupIds) {
-      const group = await groupRepository.findById(gid);
-      if (!group) throw new NotFoundError(`Group ${gid}`);
+    for (const pid of policyIds) {
+      const policy = await policyRepository.findById(pid);
+      if (!policy) throw new NotFoundError(`Policy ${pid}`);
     }
 
-    const updated = await roleRepository.assignGroups(roleId, groupIds);
+    // Update each policy to include this roleId in its roles array
+    await Policy.updateMany(
+      { _id: { $in: policyIds } },
+      { $addToSet: { roles: roleId } },
+    );
 
-    permissionCacheService.invalidateAll().catch(() => {});
+    policyCacheService.incrementVersion().catch(() => {});
 
     auditService.log({
       actor: actorId,
-      action: "assign-groups",
+      action: "assign-policies",
       resource: "role",
       resourceId: roleId,
-      changes: { groupIds },
+      changes: { policyIds },
       ip,
     });
 
-    return updated;
-  },
-
-  async assignPermissions(roleId: string, permissionIds: string[], actorId?: string, ip?: string) {
-    const role = await roleRepository.findById(roleId);
-    if (!role) throw new NotFoundError("Role");
-
-    for (const pid of permissionIds) {
-      const perm = await permissionRepository.findById(pid);
-      if (!perm) throw new NotFoundError(`Permission ${pid}`);
-    }
-
-    const updated = await roleRepository.assignPermissions(roleId, permissionIds);
-
-    permissionCacheService.invalidateAll().catch(() => {});
-
-    auditService.log({
-      actor: actorId,
-      action: "assign-permissions",
-      resource: "role",
-      resourceId: roleId,
-      changes: { permissionIds },
-      ip,
-    });
-
-    return updated;
+    // Return the role with its policies
+    const policies = await policyRepository.findByRoleIds([roleId]);
+    return { ...role.toJSON(), policies };
   },
 };
 
